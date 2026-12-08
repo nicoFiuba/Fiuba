@@ -189,3 +189,109 @@ Camino
 
 Como el flujo máximo es 2, y la cantidad de dispositivos es 2, entonces se pueden conectar todos los dispositivos. Pares: [('D1', 'A1'), ('D2', 'A2')].
 """
+
+"""
+BUSQUEDA EXHAUSTIVA
+
+Explicacion: la estrategia consiste en aplicar restricciones y un record para que cuando se supere el record o se incumpla con alguna restriccion, podamos la rama y volvemos para atras a seguir buscando otras alternativas.
+
+ESTRUCTURA DEL ARBOL DE ESTADOS
+- NODOS: es el estado actual del recorrido representado por la tupla (ubicacion_actual, ubicaciones_visitadas, costo_acumulado)
+- RAMAS: son las posibles ubicaciones a las que puedo ir desde la ubicacion actual
+- HOJAS: volvimos al deposito luego de haber visitado todas las ubicaciones
+- PODA: tenemos dos podas posibles:
+    - PODA POR VALIDEZ: si la ubicacion ya fue visitada o incumplimos una restriccion
+    - PODA POR COTA: como se busca minimizar, si el costo actual + costo minimo de las ubicaciones restantes es mayor igual que nuestro record
+
+PSEUDOCÓDIGO
+"""
+
+RECORD = float('inf')
+MEJOR_RUTA = []
+
+def branch_and_bound(ubicacion_actual, ubicaciones_visitadas, costo_acumulado, matriz_costos, precedencias):
+
+    global RECORD, MEJOR_RUTA
+
+    n = len(matriz_costos)
+    deposito = 0
+
+    cota = costo_acumulado + estimar_costo(ubicaciones_visitadas, matriz_costos)
+    if cota >= RECORD:
+        return
+
+    if len(ubicaciones_visitadas) == n:
+        costo_total = costo_acumulado + matriz_costos[ubicacion_actual][deposito]
+
+        if costo_total < RECORD:
+            RECORD = costo_total
+            MEJOR_RUTA = ubicaciones_visitadas.copy() + [deposito]
+
+        return
+
+    for proxima_ubicacion in range(n):
+
+        if proxima_ubicacion not in ubicaciones_visitadas and cumple_precedencias(proxima_ubicacion, ubicaciones_visitadas, precedencias):
+            ubicaciones_visitadas.append(proxima_ubicacion)
+
+            nuevo_costo = costo_acumulado + matriz_costos[ubicacion_actual][proxima_ubicacion]
+
+            branch_and_bound(proxima_ubicacion, ubicaciones_visitadas, nuevo_costo, matriz_costos, precedencias)
+
+            ubicaciones_visitadas.pop()
+
+"""
+ANÁLISIS DE COMPLEJIDAD
+- Temporal: en el peor de los casos, la cota no logra podar ninguna rama, por lo tanto O(N!). Ademas por cada nodo tenemos que calcular la cota que toma O(N), por lo tanto tenemos una complejidad de O(N * N!)
+
+- Espacial: O(N) ya que es el call stack de la recursion
+
+EJEMPLO
+- Entrada: depósito = 0, 3 sucursales (1, 2, 3) y precedencia [(1, 2)] (1 debe visitarse antes que 2). RECORD inicial = infinito.
+Costos relevantes:
+0 -> 1 = $4,
+0 -> 2 = $2,
+0 -> 3 = $10,
+1 -> 2 = $5,
+1 -> 3 = $3,
+2 -> 3 = $3,
+3 -> 1 = $7,
+3 -> 2 = $8,
+3 -> 0 = $4.
+
+- Ejecución:
+    - Rama 1 (Solución): salimos de 0 a 1 (costo 4), vamos a 2 (costo actual + costo = 4 + 5 = 9), luego a 3 (costo actual + costo = 9 + 3 = 12) y volvemos a 0 (costo actual + costo = 12 + 4 = 16). Llegamos a la hoja con costo total 16. Actualizamos RECORD = 16 y MEJOR_RUTA = [0, 1, 2, 3, 0].
+    - Rama 2 (Poda por validez): desde 0 intentamos ir directo a 2, pero se incumple la precedencia (1 aún no fue visitada), por lo que se poda la rama.
+    - Rama 3 (Poda por cota): salimos de 0 a 3 (costo actual = 10). Las ubicaciones no visitadas son 1 y 2 y por precedencia, como 1 se tiene que visitar antes que 2, vamos a 1. Calculamos la cota: costo actual (10) + costo mínimo (3 -> 1 + 1 -> 2 + 2 -> 3 + 3 -> 0) = 10 + (7 + 5 + 3 + 4) = 10 + 19 = 29. Como 29 es mayor que nuestro RECORD (16), se poda la rama. 
+- Resultado: finaliza la exploración y la respuesta es la ruta [0, 1, 2, 3, 0] con un costo total de 16.
+"""
+
+"""
+CLASES DE COMPLEJIDAD
+
+EXPLICACIÓN: para probar que el problema es NP-Completo, tenemos que demostrar dos cosas:
+
+1) Pertenece a NP: dado un certificado (la asignación de departamentos y un subconjunto S de vértices), podemos verificar en tiempo polinomial que |S| <= p, que no hay conflictos en el departamento y que cada conflicto involucra al menos un empleado de S.
+
+2) Pertenece a NP-Hard: reducimos desde K-Coloreo de grafos con K >= 3. Para eso, usamos el mismo grafo y fijamos p = |V|, de modo tal que el problema queda reducido a ver si existe un K-Coloreo válido del grafo ya que la segunda condición se cumple trivialmente.
+
+PSEUDOCÓDIGO
+"""
+
+def reorganizacion_posible(grafo, k, p):
+    p_reducido = len(grafo.nodos())
+
+    return caja_negra(grafo, k, p_reducido)
+
+"""
+ANÁLISIS DE COMPLEJIDAD
+- Temporal: la transformación toma O(1) ya que solo calculamos p = |V|. Traducir la respuesta de la única llamada a la caja negra toma O(1). Como la reducción toma tiempo estrictamente polinomial y el problema de decisión pertenece a NP, queda demostrado formalmente que el problema es NP-Completo.
+
+- Espacial: O(1) ya que no se crean estructuras adicionales.
+
+EJEMPLO
+- Entrada original: grafo G con 3 empleados (A, B, C) en conflicto entre sí ((A,B), (B,C), (A,C)) y k = 3 departamentos (desde 3-Coloreo).
+- Reducción: fijamos p = |V| = 3 (se cita a los 3 empleados).
+- Llamada: caja_negra(G, 3, 3)
+- Resultado: si la caja negra devuelve True, existe un 3-coloreo válido y, como todos los empleados están citados, la reorganización es posible.
+"""
