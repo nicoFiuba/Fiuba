@@ -178,3 +178,118 @@ Como el cuello de botella es el depósito D1 con capacidad 6, el flujo máximo e
 
 """
 
+"""
+BUSQUEDA EXHAUSTIVA
+
+Explicacion: la estrategia consiste en aplicar reestricciones y un record, para que si se supera ese record o se incumple con alguna restriccion, volvemos para atras y probamos otra alternativa.
+
+ESTRUCTURA DEL ARBOL DE ESTADOS
+
+- NODOS: es el jugador actual
+
+- RAMAS: son los equipos posibles a los que puedo agregar al jugador actual
+
+- HOJAS: se agregaron todos los jugadores a todos los equipos posibles
+
+- PODA: tenemos dos tipos de poda posibles:
+    - PODA POR VALIDEZ: si el equipo esta completo
+    - PODA POR COTA: como se busca minimizar, si la diferencia de promedios actual es mayor igual que nuestro record
+
+PSEUDOCODIGO
+"""
+
+RECORD = float('inf')
+MEJOR_ASIGNACION = []
+
+def branch_and_bound(jugador_actual, jugadores, equipos, p):
+
+    global RECORD, MEJOR_ASIGNACION
+
+    n = len(jugadores)
+
+    if jugador_actual == n:
+        promedios = []
+        
+        for equipo in equipos:
+            promedios.append(sum(equipo) / len(equipo))
+
+        diferencia = max(promedios) - min(promedios)
+        if diferencia < RECORD:
+            RECORD = diferencia
+            MEJOR_ASIGNACION = []
+
+            for equipo in equipos:
+                MEJOR_ASIGNACION.append(equipo.copy())
+        return
+
+    promedio_equipos = []
+    for equipo in equipos:
+        if len(equipo) == p:
+            promedio_equipos.append(sum(equipo) / len(equipo))
+
+    if len(promedio_equipos) >= 2:
+        if max(promedio_equipos) - min(promedio_equipos) >= RECORD:
+            return
+
+    elo_actual = jugadores[jugador_actual]
+    for equipo in equipos:
+        if len(equipo) < p:
+            equipo.append(elo_actual)
+            branch_and_bound(jugador_actual + 1, jugadores, equipos, p)
+            equipo.pop()
+
+"""
+ANALISIS DE COMPLEJIDAD
+- Temporal: en el peor de los casos, la cota no poda ninguna rama, es decir que podemos agregar N jugadores a E equipos. Por lo tanto O(E^N). Ademas calcular el maximo y minimo de los promedios toma O(E), por lo tanto tenemos una complejidad de O(E * E^N)
+
+- Espacial: el call stack de la recursion toma O(N) pero ademas necesitamos almacenar los equipos, lo que toma O(E). Por lo tanto, la complejidad es O(N + E) = O(N)
+
+EJEMPLO
+- Entrada: 4 jugadores con ELO [1200, 1600, 1400, 1800], tamaño de equipo p = 2 y 2 equipos vacíos. RECORD inicial = infinito.
+- Ejecución:
+    - Rama 1 (Solución inicial): asignamos [1200, 1600] al Equipo 0 (promedio 1400) y [1400, 1800] al Equipo 1 (promedio 1600). Llegamos a la hoja con diferencia 1600 - 1400 = 200. Actualizamos RECORD = 200 y guardamos la asignación.
+    - Rama 2 (Nueva mejor solución): asignamos [1200, 1800] al Equipo 0 (promedio 1500) y [1600, 1400] al Equipo 1 (promedio 1500). Llegamos a la hoja con diferencia 1500 - 1500 = 0. Actualizamos RECORD = 0 y guardamos la nueva asignación.
+    - Rama 3 (Poda por validez o cota): si un equipo ya tiene p = 2 jugadores, no se le agregan más (validez); y si ya hay al menos 2 equipos completos cuya diferencia es mayor o igual a RECORD, se poda la rama.
+- Resultado: finaliza la exploración y retorna la asignación con diferencia mínima de 0 (ambos equipos con promedio 1500).
+"""
+
+"""
+CLASES DE COMPLEJIDAD
+
+EXPLICACIÓN: para probar que el problema es NP-Completo, tenemos que demostrar dos cosas:
+
+1) Pertenece a NP: dado un certificado (un subconjunto de proyectos), podemos verificar en tiempo polinomial que su longitud es al menos k, no hay incompatibilidades entre pares de proyectos, el costo total es menor o igual a C y la ganancia total es mayor o igual a B.
+
+2) Pertenece a NP-Hard: reducimos desde Conjunto Independiente (IS). Para eso, armamos una instancia con el mismo grafo (G' = G), donde cada proyecto corresponde a un nodo y cada arista representa una incompatibilidad entre proyectos. 
+
+PSEUDOCÓDIGO
+"""
+
+def conjunto_independiente(grafo, k):
+
+    proyectos = []
+    incompatibilidades = []
+
+    for nodo in grafo.nodos:
+        proyectos.append((nodo, 1, 0))
+
+    for origen, destino in grafo.aristas:
+        incompatibilidades.append((origen, destino))
+
+    B = k
+    C = 0
+
+    return caja_negra(proyectos, incompatibilidades, B, C, k)
+
+"""
+ANÁLISIS DE COMPLEJIDAD
+- Temporal: copiar los nodos toma O(V) y copiar las aristas toma O(E), por lo tanto la complejidad es O(V + E), lo cual es polinomial. Ademas como solo hay una llamada a la caja negra, la reduccion es polinomial y por ultimo como IS pertenece a NP-Completo, queda demostrado formalmente que el problema es NP-Completo.
+
+- Espacial: O(V + E) para construir y almacenar los proyectos y las incompatibilidades.
+
+EJEMPLO
+- Entrada Original: grafo G con 3 nodos (A, B, C), 2 aristas (A, B) y (B, C), y buscamos un IS de tamaño K = 2
+- Reducción: creamos proyectos para A, B y C (beneficio 1 y costo 0), incompatibilidades (A, B) y (B, C), con B = 2 y C = 0
+- Llamada: caja_negra(proyectos, incompatibilidades, 2, 0, 2)
+- Resultado: si la caja negra devuelve True (por ejemplo, eligiendo los proyectos A y C, compatibles entre sí), significa que el grafo original G tiene un Conjunto Independiente de tamaño K = 2 ({A, C})
+"""

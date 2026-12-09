@@ -63,7 +63,7 @@ Estructura del arbol de estados:
 PSEUDOCODIGO
 """
 
-def generar_contraseña(contraseña_actual, longitud_final, suma_maxima, caracteres_posibles):
+def backtracking(contraseña_actual, longitud_final, suma_maxima, caracteres_posibles):
 
     if len(contraseña_actual) == longitud_final and es_valida(contraseña_actual, suma_maxima):
         return 1
@@ -76,7 +76,7 @@ def generar_contraseña(contraseña_actual, longitud_final, suma_maxima, caracte
 
             contraseña_actual.append(caracter)
 
-            contraseñas_validas += generar_contraseña(contraseña_actual, longitud_final, suma_maxima, caracteres_posibles)
+            contraseñas_validas += backtracking(contraseña_actual, longitud_final, suma_maxima, caracteres_posibles)
 
             contraseña_actual.pop()
 

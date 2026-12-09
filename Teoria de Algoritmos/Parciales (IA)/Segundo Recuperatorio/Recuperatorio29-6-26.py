@@ -278,7 +278,7 @@ EXPLICACIÓN: para probar que el problema es NP-Completo, tenemos que demostrar 
 PSEUDOCÓDIGO
 """
 
-def reorganizacion_posible(grafo, k, p):
+def K_Coloreo(grafo, k, p):
     p_reducido = len(grafo.nodos())
 
     return caja_negra(grafo, k, p_reducido)
